@@ -1,0 +1,49 @@
+name: Build Windows Server
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  build-windows:
+    name: Build Windows (amd64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.24'
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ${{ github.workspace }}/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Get dependencies
+        run: go mod download
+
+      - name: Build server.exe
+        run: |
+          cd ${{ github.workspace }}
+          go build -o build/server-windows-amd64.exe ./cmd/server
+
+      - name: Package artifact
+        run: |
+          if (!(Test-Path -Path build)) { New-Item -ItemType Directory -Path build | Out-Null }
+          Compress-Archive -Path build/server-windows-amd64.exe -DestinationPath build/server-windows-amd64.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-windows-amd64
+          path: build/server-windows-amd64.zip

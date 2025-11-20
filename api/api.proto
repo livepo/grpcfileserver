@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package upload;
+
+option go_package = "pkg/pb";
+
+service FileService {
+  // 上传
+  rpc Upload(stream UploadRequest) returns (UploadResponse);
+
+  // 下载：客户端发起单个请求，服务端以流的方式返回文件信息和分片
+  rpc Download(DownloadRequest) returns (stream DownloadResponse);
+}
+
+message UploadRequest {
+  // 第一个消息可以包含文件元信息（name、size、mode），随后消息包含 chunk
+  oneof payload {
+    FileInfo info = 1;
+    bytes chunk = 2;
+  }
+}
+
+message FileInfo {
+  string filename = 1;
+  uint64 filesize = 2;
+  uint32 mode = 3; // 可选：UNIX permission
+}
+
+message UploadResponse {
+  bool ok = 1;
+  string message = 2;
+  string sha256 = 3;
+}
+
+message DownloadRequest {
+  // 需要下载的文件名（相对 base dir）
+  string filename = 1;
+}
+
+message DownloadResponse {
+  // 文件信息（作为第一个消息）或文件块
+  oneof payload {
+    FileInfo info = 1;
+    bytes chunk = 2;
+  }
+}
